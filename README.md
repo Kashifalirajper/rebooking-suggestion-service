@@ -15,7 +15,7 @@ For each waiting booking, the service suggests one rebooking. An OpenRouter mode
 
 ## Screenshot: family of four, split and confirmed
 
-![BKG-10050 confirmed as split_party_confirm](docs/split_party_confirmed.png)
+![BKG-10050 confirmed as split_party_confirm](docs/split_party_confirmed.jpg)
 
 BKG-10050 is a party of 4 to PHX. Its earliest valid flight, WN1028, has 7 open seats but only 3 side by side. The suggestion is a split: the lead passenger and 2 others sit together on WN1028 (18 Nov, 18:20), and the fourth passenger flies on WN1056 (19 Nov, 13:25).
 
