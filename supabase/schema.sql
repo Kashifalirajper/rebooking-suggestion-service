@@ -42,3 +42,16 @@ create table if not exists flight_seat_availability (
 alter table cancelled_bookings enable row level security;
 alter table flight_seat_availability enable row level security;
 grant select, insert, update on cancelled_bookings, flight_seat_availability to service_role;
+
+-- Output of POST /suggestions/run: one row per booking, latest run wins.
+create table if not exists rebooking_suggestions (
+  booking_id  text primary key references cancelled_bookings (booking_id),
+  status      text not null check (status in ('suggested', 'handoff')),
+  ladder_step text,
+  flight_nos  text,
+  picked_by   text,
+  suggestion  jsonb not null,
+  created_at  timestamptz not null default now()
+);
+alter table rebooking_suggestions enable row level security;
+grant select, insert, update on rebooking_suggestions to service_role;

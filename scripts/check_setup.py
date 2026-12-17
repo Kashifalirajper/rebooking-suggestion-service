@@ -6,7 +6,11 @@ import os
 
 import httpx
 
-from supabase_rest import TABLES, rest
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from app.supabase_rest import TABLES, rest  # noqa: E402
 
 results = []
 
