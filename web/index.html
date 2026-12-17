@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storm rebooking queue</title>
+<style>
+  :root { --ink: #1b2230; --muted: #5d6676; --line: #e2e6ec; --bg: #f5f7fa; --blue: #304cb2;
+          --ok: #1d7a4a; --ok-bg: #e3f4ea; --split: #8a5300; --split-bg: #fff1d6; --none: #a12a2a; --none-bg: #fbe5e5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; align-items: baseline; gap: 16px; padding: 14px 20px; background: #fff; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 17px; margin: 0; }
+  header span { color: var(--muted); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 440px; height: calc(100vh - 52px); }
+  .list { overflow: auto; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th { position: sticky; top: 0; background: #fff; text-align: left; font-size: 12px; color: var(--muted); font-weight: 600;
+       padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr.row { cursor: pointer; }
+  tr.row:hover td { background: #f8f9fc; }
+  tr.row.open td { background: #eef1fb; }
+  .id { font-weight: 600; white-space: nowrap; }
+  .small { font-size: 12px; color: var(--muted); }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .ready_to_confirm { color: var(--ok); background: var(--ok-bg); }
+  .split_party_confirm { color: var(--split); background: var(--split-bg); }
+  .no_option_found { color: var(--none); background: var(--none-bg); }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 6px; padding: 6px 14px; background: var(--blue); color: #fff; cursor: pointer; white-space: nowrap; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, tr.row:focus-visible { outline: 3px solid #f5b800; outline-offset: 1px; }
+  aside { overflow: auto; background: #fff; border-left: 1px solid var(--line); padding: 18px 20px; }
+  aside h2 { font-size: 18px; margin: 0 0 2px; }
+  aside h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 6px; }
+  .leg { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .leg b { font-size: 15px; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin-top: 6px; }
+  .facts dt { color: var(--muted); }
+  .facts dd { margin: 0; font-weight: 600; }
+  .flag { color: var(--none); font-weight: 600; }
+  .reason { background: #f3f5fb; border-left: 3px solid var(--blue); padding: 8px 12px; border-radius: 4px; }
+  .notice { padding: 12px 14px; border-radius: 8px; }
+  ul { margin: 0; padding-left: 18px; }
+  .confirm-bar { margin-top: 18px; display: flex; gap: 12px; align-items: center; }
+  .done { color: var(--ok); font-weight: 600; }
+  .error { color: var(--none); }
+  .pad { padding: 20px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="module">
+// ponytail: React and htm from a CDN, no build step. Move to Vite if the page grows past one file.
+import React, { useEffect, useState } from "https://esm.sh/react@18.3.1";
+import { createRoot } from "https://esm.sh/react-dom@18.3.1/client";
+import htm from "https://esm.sh/htm@3.1.1";
+const html = htm.bind(React.createElement);
+
+const when = (d) => new Date(d).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric",
+  hour: "2-digit", minute: "2-digit", hour12: false });
+const statusOf = (b) => b.suggestion?.status;
+
+function summary(b) {
+  const s = b.suggestion;
+  if (!s) return "Not run yet";
+  if (s.status === "no_option_found") return "No flight met the rules";
+  return s.suggestion.legs.map((l) => `${l.flight_no} ${when(l.departure_datetime)} (${l.seats})`).join(" + ");
+}
+
+function Leg({ leg, label }) {
+  return html`<div class="leg">
+    <div><b>${leg.flight_no}</b> · ${label}</div>
+    <dl class="facts">
+      <dt>Departs</dt><dd>${when(leg.departure_datetime)}</dd>
+      <dt>Open seats</dt><dd>${leg.open_seats_total}</dd>
+      <dt>Largest block side by side</dt><dd>${leg.open_seats_adjacent_max}</dd>
+      ${leg.flags.length ? html`<dt>Flag</dt><dd class="flag">${leg.flags.join(", ").replace("_", " ")}</dd>` : null}
+    </dl>
+  </div>`;
+}
+
+function Detail({ b, onConfirm, busy, error }) {
+  const s = b.suggestion;
+  const header = html`<h2>${b.booking_id} · ${b.lead_passenger_name}</h2>
+    <div class="small">Party of ${b.party_size} · ${b.origin_airport} → ${b.destination_airport} ·
+      earliest acceptable ${when(b.earliest_acceptable_departure)} · cancelled ${when(b.cancellation_time)}</div>
+    ${s ? html`<p><span class=${"badge " + s.status}>${s.status}</span></p>` : null}`;
+  if (!s) return html`<div>${header}<p class="notice no_option_found">No suggestion has been run for this booking yet.</p></div>`;
+
+  const legs = s.suggestion?.legs || [];
+  const split = legs.length > 1;
+  const labels = split
+    ? [`Lead passenger ${b.lead_passenger_name} + ${legs[0].seats - 1} seated together`,
+       `${legs[1].seats} passenger${legs[1].seats > 1 ? "s" : ""}, the rest of the party`]
+    : [`All ${b.party_size} seated together`];
+  const confirmed = b.confirmed_at;
+  return html`<div>
+    ${header}
+    ${s.status === "no_option_found"
+      ? html`<p class="notice no_option_found"><b>No flight met the rules.</b> ${`No flight from ${b.origin_airport} to ${b.destination_airport} between 18 and 23 Nov departs after the earliest acceptable time with open seats left for this party, on one flight or split across two.`} Hand off to ${s.handoff.to} (${s.handoff.rule}).</p>`
+      : html`
+        <h3>Suggested rebooking${split ? " (split party)" : ""}</h3>
+        ${legs.map((l, i) => html`<${Leg} key=${l.flight_no} leg=${l} label=${labels[i]} />`)}
+        <h3>Why</h3>
+        <div class="reason">${s.reason}</div>
+        <div class="small">${s.picked_by === "model" ? "Reason written by the OpenRouter model" : "Model unavailable: rules reason"}</div>
+        <h3>Fare</h3>
+        <div>waiver_eligible: <b>${String(s.waiver_eligible)}</b> · ${b.fare_class} · paid $${s.fare.fare_paid_usd.toFixed(2)}</div>
+        <div>${s.fare.waiver_applies ? "Storm travel waiver: no fare difference, no change fee."
+          : "Not covered by the waiver: original fare rules apply; quote any fare difference before collecting."}</div>
+        ${s.documentation_lines.length ? html`<div class="small">Doc line: ${s.documentation_lines[0]}</div>` : null}
+        <h3>Confirm with the customer</h3>
+        <ul>${s.agent_must_confirm.map((c) => html`<li key=${c}>${c}</li>`)}</ul>`}
+    ${b.agent_note ? html`<h3>Agent note</h3><div>${b.agent_note}</div>` : null}
+    <div class="confirm-bar">
+      ${confirmed
+        ? html`<span class="done">✓ Confirmed by agent ${when(confirmed)} · ${s.status}</span>`
+        : html`<button disabled=${busy} onClick=${() => onConfirm(b)}>
+            ${s.status === "no_option_found" ? "Confirm handoff" : "Confirm"}</button>
+          <span class="small">Records your decision. Book the flight in Southwest's own system.</span>`}
+    </div>
+    ${error ? html`<p class="error">${error}</p>` : null}
+  </div>`;
+}
+
+function App() {
+  const [rows, setRows] = useState(null);
+  const [openId, setOpenId] = useState(new URLSearchParams(location.search).get("booking"));
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    fetch("/api/bookings").then((r) => (r.ok ? r.json() : Promise.reject(r.statusText)))
+      .then(setRows).catch((e) => setError(`Could not load the queue: ${e}`));
+  }, []);
+
+  async function confirm(b) {
+    setBusy(b.booking_id); setError(null);
+    try {
+      const r = await fetch(`/api/bookings/${b.booking_id}/confirm`, { method: "POST" });
+      const body = await r.json();
+      if (!r.ok) throw new Error(body.detail || r.statusText);
+      setRows((all) => all.map((x) => (x.booking_id === b.booking_id ? { ...x, confirmed_at: body.confirmed_at } : x)));
+      setOpenId(b.booking_id);
+    } catch (e) { setError(`Not confirmed: ${e.message}`); }
+    setBusy(null);
+  }
+
+  if (!rows) return html`<p class="pad">${error || "Loading the queue…"}</p>`;
+  const waiting = rows.filter((b) => !b.confirmed_at);
+  const opened = rows.find((b) => b.booking_id === openId);
+  return html`
+    <header><h1>Denver storm rebooking queue</h1>
+      <span>${waiting.length} waiting · newest cancellation first · suggestions only, the agent confirms</span></header>
+    <main>
+      <div class="list"><table>
+        <thead><tr><th>Booking</th><th>Lead passenger</th><th>Party</th><th>Route</th><th>Earliest acceptable</th>
+          <th>Suggested rebooking</th><th>Status</th><th></th></tr></thead>
+        <tbody>${waiting.map((b) => html`
+          <tr key=${b.booking_id} class=${"row" + (b.booking_id === openId ? " open" : "")} tabindex="0"
+              onClick=${() => setOpenId(b.booking_id)} onKeyDown=${(e) => e.key === "Enter" && setOpenId(b.booking_id)}>
+            <td class="id">${b.booking_id}</td><td>${b.lead_passenger_name}</td><td>${b.party_size}</td>
+            <td>${b.origin_airport} → ${b.destination_airport}</td><td>${when(b.earliest_acceptable_departure)}</td>
+            <td>${summary(b)}</td>
+            <td>${statusOf(b) ? html`<span class=${"badge " + statusOf(b)}>${statusOf(b)}</span>` : "—"}</td>
+            <td><button disabled=${!b.suggestion || busy === b.booking_id}
+                  onClick=${(e) => { e.stopPropagation(); confirm(b); }}>Confirm</button></td>
+          </tr>`)}</tbody>
+      </table>
+      ${waiting.length ? null : html`<p class="pad">Every booking has been confirmed.</p>`}</div>
+      <aside>${opened ? html`<${Detail} b=${opened} onConfirm=${confirm} busy=${busy === opened.booking_id} error=${error} />`
+        : html`<p class="small">Open a booking to see the flight, seats, waiver and the model's reason.</p>
+               ${error ? html`<p class="error">${error}</p>` : null}`}</aside>
+    </main>`;
+}
+
+createRoot(document.getElementById("root")).render(html`<${App} />`);
+</script>
+</body>
+</html>

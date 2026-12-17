@@ -104,20 +104,21 @@ Section 3 of the bulletin doesn't apply. The original fare class rules do (Bulle
 
 ## 6. Party seating ladder
 
-When a party has more than one passenger, the assistant works down this ladder. It shows the agent the first option that works, side by side with the next one, so the customer can choose (for example, time against sitting together).
+When a party has more than one passenger, the assistant works down this ladder and suggests exactly one rebooking. The model may only choose between options the code built, or write the reason for the only option. Changed for the agent page handoff criteria (18 Dec 2026): a party is never put on a flight with fewer seats side by side than the people on it.
 
-| Step | Option | Source |
-|---|---|---|
-| S-1 | **Everyone together on the earliest valid flight.** All seats adjacent | Readout (Reseat Party) |
-| S-2 | **Same flight, one adult seated apart.** If the flight has enough open seats but not all adjacent, keep the whole party on that flight. Children stay next to an adult, and one adult takes the separate seat. This is one booking, with no lead and no gate check | INT [00:12:15], [00:13:43] |
-| S-3 | **Everyone together on a later valid flight.** Show the earliest valid flight with enough adjacent seats beside S-2 | INT [00:12:52] |
-| S-4 | **Split across flights, last resort.** Only when no valid flight has enough open seats for the whole party. Each child travels with an adult. Every flight used must pass F-1 to F-4. Each member keeps the same fare treatment, with no penalty, fee or fare difference because of the split | Bulletin 3.5; CL-004, CL-018, CL-039 |
+| Step | Option | Page status | Source |
+|---|---|---|---|
+| S-1 | **Everyone together on the earliest valid flight.** All seats adjacent. The next valid flight with everyone together is the second option the model may choose | `ready_to_confirm` | Readout (Reseat Party) |
+| S-2 | **Split: the largest block together on the earliest valid flight, the rest on the next valid flight.** Used when the earliest flight with enough open seats doesn't have enough side by side (for example 4 open, 3 adjacent). The block sits together on that flight, lead passenger included, and the rest fly on the next valid flight that has seats for them, side by side where a flight allows it. Both flights pass F-1 to F-4 | `split_party_confirm` | Handoff criteria ("A suggestion that puts all four on the three-seat flight fails"); Bulletin 3.5 |
+| S-3 | **Everyone together on a later valid flight.** Only when S-2 finds no second flight | `ready_to_confirm` | INT [00:12:52] |
+| S-4 | **Split across two flights when no one flight has seats for the whole party.** Each child travels with an adult. Each member keeps the same fare treatment, with no penalty, fee or fare difference because of the split | `split_party_confirm` | Bulletin 3.5; CL-004, CL-018, CL-039 |
+| — | Nothing above works | `no_option_found` (H-1) | Section 7 |
 
 **Guardrails**
 
 - G-1: Never suggest a seat or flight that leaves a child without an adult. This depends on OQ-3.
-- G-2: Never offer a split (S-4) when S-1, S-2 or S-3 is available. Split-party calls average 22.4 min and tie up leads (Readout; INT [00:15:53]).
-- G-3: For S-4, link the bookings automatically: write each booking's confirmation number into the other's note, so the party can be found at the gate (INT [00:14:34]).
+- G-2: Never offer a split when S-1 is available, and never split into more than two groups. Splits are flagged `split_party_confirm` so the agent can check them with the family (split-party calls averaged 22.4 min; Readout; INT [00:15:53]).
+- G-3: For S-2 and S-4 splits, link the bookings automatically: write each booking's confirmation number into the other's note, so the party can be found at the gate (INT [00:14:34]).
 - G-4: The assistant never books a split by itself (A-2).
 
 ## 7. When no flight works
@@ -158,7 +159,7 @@ The assistant doesn't suggest a flight in these cases. It shows the handoff and 
 | AC-10 | `waiver_eligible = false`, Anytime fare, new fare higher | Fare difference shown; agent must confirm before collecting | N-1, A-3 |
 | AC-11 | `waiver_eligible = false`, A-List Preferred member | Same treatment as a non-member | W-2 |
 | AC-12 | Party of 4; earliest valid flight has 4 adjacent seats | S-1 suggested | S-1 |
-| AC-13 | Party of 4; earliest valid flight has 3 adjacent + 1 apart | S-2 suggested beside S-3; no split offered | S-2, S-3, G-2 |
+| AC-13 | Party of 4; earliest valid flight has 4 open seats, 3 adjacent | 3 together (lead included) on that flight, 1 on the next valid flight; `split_party_confirm`; never all 4 on the 3-adjacent flight | S-2, handoff criteria |
 | AC-14 | Party of 4; no valid flight has 4 open seats | S-4 split offered; no fare difference on any member; bookings cross-linked | S-4, G-3 |
 | AC-15 | Eligible split party | Documentation line on every rebooked flight | D-2 |
 | AC-16 | Non-covered booking | No documentation line | D-3 |

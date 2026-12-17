@@ -1,4 +1,4 @@
-# Claude Code prompt
+# Claude Code prompts
 
 This is the prompt given to Claude Code, inside this repo, to load the data and build the service.
 
@@ -6,7 +6,7 @@ This is the prompt given to Claude Code, inside this repo, to load the data and 
 
 ## Prompt
 
-> Build the rebooking suggestion service in this repo. Follow `REBOOKING_SPEC.md` (at the repo root); every rule ID below refers to it.
+> Build the rebooking suggestion service in this repo. Follow `SPEC.md` (at the repo root); every rule ID below refers to it.
 >
 > **Context already in place:**
 > - Supabase tables `cancelled_bookings` (140 rows) and `flight_seat_availability` (153 rows) are loaded by `scripts/load_data.py`.
@@ -74,3 +74,41 @@ This is the prompt given to Claude Code, inside this repo, to load the data and 
   - 54 × S-2
   - 2 × S-4
   - 6 × Revenue Management handoff (H-1), because the flight file stops at 21 Nov.
+
+---
+
+# Agent page prompt (second Claude Code run)
+
+Given to Claude Code in this repo, with `handoff_acceptance_criteria.md` open beside it.
+
+> Build the agent rebooking page on top of the rebooking service in this repo. Follow the handoff acceptance criteria and `SPEC.md`.
+>
+> **Service:**
+> 1. Give every booking exactly one suggestion with a `suggestion_status`:
+>    - `ready_to_confirm`: one flight, everyone side by side.
+>    - `split_party_confirm`: when the earliest valid flight has enough open seats but too few side by side, seat the largest block together on it (lead passenger included) and the rest on the next valid flight. Never put the whole party on a flight with fewer adjacent seats than the party.
+>    - `no_option_found`: no flight passes F-1 to F-4 with seats.
+> 2. Every flight in a suggestion passes the departure, status, seat and waiver rules, and seats are shared across bookings.
+> 3. Every suggestion with an option goes to the OpenRouter model, in batches. The model may only choose one of the options the code built, and it writes the short reason the agent reads. The code rejects anything else and falls back to the rules' reason, labelled as such.
+> 4. Endpoints:
+>    - `GET /api/bookings`: newest `cancellation_time` first, with the stored suggestion.
+>    - `POST /api/bookings/{id}/confirm`: records the agent's decision in Supabase. It never books.
+>    - `POST /api/suggestions/run`: computes and stores suggestions, skipping confirmed bookings and keeping their seats.
+>
+> **Page (React):** one screen, served by the same FastAPI app.
+> - Each waiting row shows `booking_id`, `lead_passenger_name`, `party_size`, origin → destination, `earliest_acceptable_departure`, the suggestion, its status, and a Confirm button.
+> - Opening a row shows, on the same screen, each flight's `flight_no`, `departure_datetime`, `open_seats_total` and `open_seats_adjacent_max`, plus `waiver_eligible`, the fare treatment and the model's reason.
+> - A split shows who sits together on which flight.
+> - A `no_option_found` booking says plainly that no flight met the rules, with no empty panel or endless spinner.
+> - After Confirm, the booking leaves the list.
+>
+> Keys stay in `.env`. Tests first for the split case: BKG-10050 is 3 on WN1028 + 1 on WN1056.
+
+## What changed in Claude Code's output, and why
+
+| Change | Why |
+|---|---|
+| **Rejected:** the first suggestion for the family of four kept all four on WN1028 with one seated apart (old S-2) | The criteria say "a suggestion that puts all four on the three-seat flight fails". It is now a `split_party_confirm` split (3 + 1), and SPEC.md section 6 and AC-13 were changed to match |
+| The model is now asked about every booking with an option, 20 per call, instead of only when there was a real choice | Every suggestion's reason must come from the model, and the free tier allows 50 requests a day, so per-booking calls wouldn't fit |
+| The model can't turn a split into a single flight: a split has only one option to choose | Otherwise a "must sit together" note could make the model pick a later flight, and the family-of-four case would no longer be `split_party_confirm` |
+| React `style` strings crashed the first page (blank screen) | Replaced them with CSS classes. Found by opening the page, not by the tests |

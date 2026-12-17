@@ -43,15 +43,23 @@ alter table cancelled_bookings enable row level security;
 alter table flight_seat_availability enable row level security;
 grant select, insert, update on cancelled_bookings, flight_seat_availability to service_role;
 
--- Output of POST /suggestions/run: one row per booking, latest run wins.
+-- Output of POST /api/suggestions/run: one row per booking, latest run wins until the agent confirms.
 create table if not exists rebooking_suggestions (
   booking_id  text primary key references cancelled_bookings (booking_id),
-  status      text not null check (status in ('suggested', 'handoff')),
+  status      text not null check (status in ('ready_to_confirm', 'split_party_confirm', 'no_option_found')),
   ladder_step text,
   flight_nos  text,
   picked_by   text,
   suggestion  jsonb not null,
-  created_at  timestamptz not null default now()
+  created_at  timestamptz not null default now(),
+  confirmed_at timestamptz  -- set by POST /api/bookings/{id}/confirm; the booking then leaves the waiting list
 );
 alter table rebooking_suggestions enable row level security;
 grant select, insert, update on rebooking_suggestions to service_role;
+
+-- Upgrading a database made before the agent page:
+-- delete from rebooking_suggestions;
+-- alter table rebooking_suggestions drop constraint if exists rebooking_suggestions_status_check;
+-- alter table rebooking_suggestions add constraint rebooking_suggestions_status_check
+--   check (status in ('ready_to_confirm', 'split_party_confirm', 'no_option_found'));
+-- alter table rebooking_suggestions add column if not exists confirmed_at timestamptz;
