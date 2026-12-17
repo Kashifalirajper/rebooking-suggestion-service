@@ -174,4 +174,4 @@ def test_model_failure_falls_back_to_the_rules():
 def test_model_gets_every_booking_with_an_option_in_batches():
     sizes = []
     run_all(BOOKINGS.values(), FLIGHTS, pick=lambda batch: sizes.append(len(batch)))
-    assert max(sizes) <= 20 and sum(sizes) == sum(s["status"] != "no_option_found" for s in RESULTS.values())
+    assert max(sizes) <= 10 and sum(sizes) == sum(s["status"] != "no_option_found" for s in RESULTS.values())

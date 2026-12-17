@@ -178,9 +178,9 @@ def has_seats(seats_left, chosen):
     return all(seats_left[l["flight_no"]] >= l["seats"] for l in chosen["legs"])
 
 
-def run_all(bookings, flights, pick=None, seats_left=None, chunk=20):
+def run_all(bookings, flights, pick=None, seats_left=None, chunk=10):
     """Suggest for every booking, earliest departure first, sharing one seat count.
-    `pick(batch)` gets [(booking, options)] for up to `chunk` bookings and returns the model's reply text.
+    `pick(batch)` gets [(booking, options)] for up to `chunk` bookings (small calls fit a low OpenRouter balance) and returns the model's reply text.
     The model's choice is kept only if it is one of the options and still has the seats."""
     if seats_left is None:
         seats_left = {f["flight_no"]: int(f["open_seats_total"]) for f in flights}

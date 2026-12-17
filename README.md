@@ -51,7 +51,7 @@ Only the names are listed here. The real values go in `.env`, which is git-ignor
 | `SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_SECRET_KEY` | Supabase secret key (`sb_secret_...`), used only on the server |
 | `OPENROUTER_API_KEY` | OpenRouter API key |
-| `OPENROUTER_MODEL` | OpenRouter model id, for example `z-ai/glm-5.3:free` |
+| `OPENROUTER_MODEL` | OpenRouter model id, for example `z-ai/glm-5.3:free` (free tier: 50 requests a day; a full run is about 14 calls) |
 
 ## How a suggestion is made
 
@@ -66,7 +66,7 @@ Only the names are listed here. The real values go in `.env`, which is git-ignor
    - `ready_to_confirm`: everyone side by side on one flight.
    - `split_party_confirm`: the largest block, lead passenger included, sits together on the earliest flight, and the rest go on the next valid flight.
    - `no_option_found`: nothing works, so the booking goes to Revenue Management (H-1).
-3. **The model chooses and explains** ([`app/main.py`](app/main.py)). Bookings go to OpenRouter 20 at a time. The model may only choose one of the built options, and it writes the short reason. Anything else is rejected, and the rules' reason is shown, labelled as such.
+3. **The model chooses and explains** ([`app/main.py`](app/main.py)). Bookings go to OpenRouter 10 at a time. The model may only choose one of the built options, and it writes the short reason. Anything else is rejected, and the rules' reason is shown, labelled as such.
 4. **The waiver is applied.** `waiver_eligible = true` means no fare difference and no fee, plus the doc line `STORM WAIVER DEN NOV26`. Other bookings keep their `fare_class` rules, and the agent quotes any difference first.
 
 ## Tests

@@ -22,7 +22,8 @@ For each booking, choose one of its options and write the short reason the agent
 Weigh the agent note (for example "must sit together", "land before 9pm local", "at the gate now"), how much sooner
 an option leaves, and any delayed or weather_risk flag. A split option keeps the lead passenger in the first group.
 Never invent a flight or change the seat counts. Nothing is booked yet: the agent confirms with the customer, so write
-the reason as a suggestion, never as "I'm booking you". Keep each reason under 30 words.
+the reason as a suggestion, never as "I'm booking you". Keep each reason under 30 words. Name flights with their date
+and time (for example "WN1028, 18 Nov 18:20"), never "today" or "tonight", and don't mention how many options there were.
 Reply with a JSON list only, one item per booking:
 [{"booking_id": "...", "flight_no": "<first flight_no of the chosen option>", "ladder_step": "<its ladder_step>",
 "reason": "..."}]"""
@@ -40,7 +41,7 @@ def select(table, **params):
 def ask_model(batch):
     """Ask OpenRouter to choose for a batch of bookings. Any failure returns None, so the rules choose."""
     payload = [{"booking": {k: b.get(k) for k in BOOKING_FIELDS}, "options": o} for b, o in batch]
-    body = {"model": os.environ["OPENROUTER_MODEL"], "temperature": 0, "max_tokens": 8000,  # room to reason first
+    body = {"model": os.environ["OPENROUTER_MODEL"], "temperature": 0, "max_tokens": 6000,  # free models reason before answering; 10 short reasons fit
             "messages": [{"role": "system", "content": SYSTEM_PROMPT},
                          {"role": "user", "content": json.dumps(payload, default=str)}]}
     try:

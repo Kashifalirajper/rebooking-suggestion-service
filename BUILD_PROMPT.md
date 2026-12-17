@@ -109,6 +109,6 @@ Given to Claude Code in this repo, with `handoff_acceptance_criteria.md` open be
 | Change | Why |
 |---|---|
 | **Rejected:** the first suggestion for the family of four kept all four on WN1028 with one seated apart (old S-2) | The criteria say "a suggestion that puts all four on the three-seat flight fails". It is now a `split_party_confirm` split (3 + 1), and SPEC.md section 6 and AC-13 were changed to match |
-| The model is now asked about every booking with an option, 20 per call, instead of only when there was a real choice | Every suggestion's reason must come from the model, and the free tier allows 50 requests a day, so per-booking calls wouldn't fit |
+| The model is now asked about every booking with an option, 10 per call, instead of only when there was a real choice | Every suggestion's reason must come from the model, and the free tier allows 50 requests a day, so per-booking calls wouldn't fit |
 | The model can't turn a split into a single flight: a split has only one option to choose | Otherwise a "must sit together" note could make the model pick a later flight, and the family-of-four case would no longer be `split_party_confirm` |
 | React `style` strings crashed the first page (blank screen) | Replaced them with CSS classes. Found by opening the page, not by the tests |
