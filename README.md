@@ -1,6 +1,6 @@
 # Rebooking Suggestion Service
 
-Suggests one rebooking for each booking cancelled by the Denver snowstorm (November 2026). It's built from [REBOOKING_SPEC.md](https://github.com/Kashifalirajper/rebooking-assistant-spec/blob/main/REBOOKING_SPEC.md); rule IDs like F-4 or S-2 in the code refer to it.
+Suggests one rebooking for each booking cancelled by the Denver snowstorm (November 2026). It's built from [REBOOKING_SPEC.md](REBOOKING_SPEC.md), and rule IDs like F-4 or S-2 in the code refer to it. The Claude Code prompt that built it is in [CLAUDE_CODE_PROMPT.md](CLAUDE_CODE_PROMPT.md).
 
 ## How it works
 

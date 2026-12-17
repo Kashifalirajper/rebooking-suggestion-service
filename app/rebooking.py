@@ -1,7 +1,6 @@
 """Rebooking rules from REBOOKING_SPEC.md, as plain functions with no I/O.
 
-Rule IDs (F-1, S-2, ...) refer to the spec:
-https://github.com/Kashifalirajper/rebooking-assistant-spec/blob/main/REBOOKING_SPEC.md
+Rule IDs (F-1, S-2, ...) refer to REBOOKING_SPEC.md at the repo root.
 Rows can come from the CSVs (all strings) or from Supabase (typed); both work.
 """
 import json
