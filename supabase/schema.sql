@@ -41,3 +41,4 @@ create table if not exists flight_seat_availability (
 -- The service reads these with the secret key on the server. Keep them closed to the public API.
 alter table cancelled_bookings enable row level security;
 alter table flight_seat_availability enable row level security;
+grant select, insert, update on cancelled_bookings, flight_seat_availability to service_role;
