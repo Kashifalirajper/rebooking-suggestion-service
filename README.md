@@ -1,6 +1,14 @@
 # Rebooking Suggestion Service
 
-Suggests one rebooking for each booking cancelled by the Denver snowstorm (November 2026). It's built from [REBOOKING_SPEC.md](REBOOKING_SPEC.md), and rule IDs like F-4 or S-2 in the code refer to it. The Claude Code prompt that built it is in [CLAUDE_CODE_PROMPT.md](CLAUDE_CODE_PROMPT.md).
+Suggests one rebooking for each booking cancelled by the Denver snowstorm (November 2026). It's built from [REBOOKING_SPEC.md](REBOOKING_SPEC.md), and rule IDs like F-4 or S-2 in the code refer to it. The Claude Code prompt that built it is in [BUILD_PROMPT.md](BUILD_PROMPT.md).
+
+## Hand-in
+
+| Task | Where |
+|---|---|
+| Create the database and model keys | [`supabase/schema.sql`](supabase/schema.sql), [`scripts/load_data.py`](scripts/load_data.py), [`scripts/check_setup.py`](scripts/check_setup.py), [`.env.example`](.env.example) |
+| Find the flights each rebooking can use | [`app/rebooking.py`](app/rebooking.py) (`passes_rules`, `seating_options`), tested in [`tests/test_rebooking.py`](tests/test_rebooking.py) |
+| Write the prompt that builds the service | [BUILD_PROMPT.md](BUILD_PROMPT.md). This is the Claude Code prompt, which is different from `SYSTEM_PROMPT` in `app/main.py`, the OpenRouter model's prompt |
 
 ## How it works
 
